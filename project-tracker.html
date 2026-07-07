@@ -1,0 +1,508 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Project Tracker</title>
+<style>
+  :root {
+    --bg: #0f172a;
+    --panel: #1e293b;
+    --panel-light: #273449;
+    --border: #334155;
+    --text: #e2e8f0;
+    --muted: #94a3b8;
+    --accent: #6366f1;
+    --accent-hover: #818cf8;
+    --green: #22c55e;
+    --yellow: #eab308;
+    --blue: #3b82f6;
+    --red: #ef4444;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+  }
+  header {
+    padding: 20px 32px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+  header h1 { margin: 0; font-size: 22px; }
+  header .sub { color: var(--muted); font-size: 13px; margin-top: 4px; }
+  .container { padding: 24px 32px; max-width: 1400px; margin: 0 auto; }
+
+  .toolbar {
+    display: flex;
+    gap: 12px;
+    align-items: center;
+    flex-wrap: wrap;
+    margin-bottom: 20px;
+  }
+  select, input, textarea, button {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    color: var(--text);
+    border-radius: 8px;
+    padding: 8px 12px;
+    font-size: 14px;
+    font-family: inherit;
+  }
+  select:focus, input:focus, textarea:focus { outline: none; border-color: var(--accent); }
+  button {
+    cursor: pointer;
+    background: var(--accent);
+    border: none;
+    font-weight: 600;
+    transition: background 0.15s;
+  }
+  button:hover { background: var(--accent-hover); }
+  button.secondary {
+    background: var(--panel-light);
+    color: var(--text);
+  }
+  button.secondary:hover { background: var(--border); }
+  button.danger { background: transparent; color: var(--red); padding: 6px 10px; font-size: 13px; }
+  button.danger:hover { background: rgba(239,68,68,0.1); }
+
+  .stats {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    gap: 14px;
+    margin-bottom: 24px;
+  }
+  .stat-card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 16px;
+  }
+  .stat-card .num { font-size: 26px; font-weight: 700; }
+  .stat-card .label { color: var(--muted); font-size: 13px; margin-top: 4px; }
+
+  .board {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+    gap: 16px;
+  }
+  .card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 18px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .card-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 8px;
+  }
+  .card-title { font-size: 16px; font-weight: 600; }
+  .team-tag {
+    display: inline-block;
+    font-size: 12px;
+    padding: 3px 9px;
+    border-radius: 999px;
+    background: var(--panel-light);
+    color: var(--muted);
+    white-space: nowrap;
+  }
+  .card-desc { color: var(--muted); font-size: 13px; line-height: 1.4; }
+  .badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12px;
+    font-weight: 600;
+    padding: 3px 10px;
+    border-radius: 999px;
+    width: fit-content;
+  }
+  .badge.todo { background: rgba(148,163,184,0.15); color: var(--muted); }
+  .badge.progress { background: rgba(59,130,246,0.15); color: var(--blue); }
+  .badge.done { background: rgba(34,197,94,0.15); color: var(--green); }
+  .badge.blocked { background: rgba(239,68,68,0.15); color: var(--red); }
+
+  .progress-row { display: flex; align-items: center; gap: 10px; }
+  .progress-bar {
+    flex: 1;
+    height: 8px;
+    background: var(--panel-light);
+    border-radius: 999px;
+    overflow: hidden;
+  }
+  .progress-fill { height: 100%; background: linear-gradient(90deg, var(--accent), #a78bfa); border-radius: 999px; transition: width 0.2s; }
+  .progress-pct { font-size: 12px; color: var(--muted); width: 34px; text-align: right; }
+
+  .meta-row { display: flex; justify-content: space-between; align-items: center; font-size: 12px; color: var(--muted); border-top: 1px solid var(--border); padding-top: 10px; margin-top: 4px; }
+  .owner { display: flex; align-items: center; gap: 6px; }
+  .avatar {
+    width: 22px; height: 22px; border-radius: 50%;
+    background: var(--accent); color: white;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 11px; font-weight: 700;
+  }
+  .card-actions { display: flex; gap: 4px; }
+
+  /* Modal */
+  .overlay {
+    position: fixed; inset: 0; background: rgba(0,0,0,0.6);
+    display: none; align-items: center; justify-content: center; z-index: 100;
+    padding: 20px;
+  }
+  .overlay.open { display: flex; }
+  .modal {
+    background: var(--panel); border: 1px solid var(--border); border-radius: 14px;
+    padding: 24px; width: 100%; max-width: 480px; max-height: 90vh; overflow-y: auto;
+  }
+  .modal h2 { margin-top: 0; font-size: 18px; }
+  .field { margin-bottom: 14px; }
+  .field label { display: block; font-size: 13px; color: var(--muted); margin-bottom: 6px; }
+  .field input, .field select, .field textarea { width: 100%; }
+  .field textarea { resize: vertical; min-height: 60px; }
+  .modal-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 18px; }
+  .row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+
+  .empty { text-align: center; color: var(--muted); padding: 60px 20px; grid-column: 1 / -1; }
+</style>
+</head>
+<body>
+
+<header>
+  <div>
+    <h1>Project Tracker</h1>
+    <div class="sub">6 teams &middot; 5 members each</div>
+  </div>
+  <button id="newProjectBtn">+ New Project</button>
+</header>
+
+<div class="container">
+
+  <div class="stats" id="stats"></div>
+
+  <div class="toolbar">
+    <select id="filterTeam"></select>
+    <select id="filterStatus">
+      <option value="all">All statuses</option>
+      <option value="todo">To Do</option>
+      <option value="progress">In Progress</option>
+      <option value="blocked">Blocked</option>
+      <option value="done">Done</option>
+    </select>
+    <input type="text" id="searchInput" placeholder="Search projects...">
+  </div>
+
+  <div class="board" id="board"></div>
+</div>
+
+<div class="overlay" id="overlay">
+  <div class="modal">
+    <h2 id="modalTitle">New Project</h2>
+    <form id="projectForm">
+      <input type="hidden" id="projectId">
+      <div class="field">
+        <label>Project name</label>
+        <input type="text" id="fName" required placeholder="e.g. Website Redesign">
+      </div>
+      <div class="field">
+        <label>Description</label>
+        <textarea id="fDesc" placeholder="Short description of the project"></textarea>
+      </div>
+      <div class="row-2">
+        <div class="field">
+          <label>Team</label>
+          <select id="fTeam"></select>
+        </div>
+        <div class="field">
+          <label>Owner</label>
+          <select id="fOwner"></select>
+        </div>
+      </div>
+      <div class="row-2">
+        <div class="field">
+          <label>Status</label>
+          <select id="fStatus">
+            <option value="todo">To Do</option>
+            <option value="progress">In Progress</option>
+            <option value="blocked">Blocked</option>
+            <option value="done">Done</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>Progress (%)</label>
+          <input type="number" id="fProgress" min="0" max="100" value="0">
+        </div>
+      </div>
+      <div class="field">
+        <label>Due date</label>
+        <input type="date" id="fDue">
+      </div>
+      <div class="modal-actions">
+        <button type="button" class="secondary" id="cancelBtn">Cancel</button>
+        <button type="submit">Save Project</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<script>
+const STORAGE_KEY = "project-tracker-data-v1";
+
+function seedTeams() {
+  const teams = [];
+  const firstNames = ["Alex","Jordan","Taylor","Morgan","Casey","Riley","Sam","Jamie","Drew","Avery",
+                       "Quinn","Reese","Skyler","Dakota","Cameron","Rowan","Emerson","Finley","Harper","Hayden",
+                       "Kendall","Logan","Parker","Peyton","Sage","Blake","Charlie","Elliot","Frankie","Remy"];
+  let nameIdx = 0;
+  for (let t = 1; t <= 6; t++) {
+    const members = [];
+    for (let m = 1; m <= 5; m++) {
+      members.push(firstNames[nameIdx % firstNames.length] + " " + String.fromCharCode(65 + (nameIdx % 26)));
+      nameIdx++;
+    }
+    teams.push({ id: "team-" + t, name: "Team " + t, members });
+  }
+  return teams;
+}
+
+function seedProjects(teams) {
+  const statuses = ["todo", "progress", "blocked", "done"];
+  const samples = [
+    ["Website Redesign", "Refresh the marketing site with new branding."],
+    ["Mobile App v2", "Ship the redesigned mobile experience."],
+    ["Internal Dashboard", "Build analytics dashboard for ops team."],
+    ["API Migration", "Move legacy endpoints to the new gateway."],
+    ["Q3 Campaign", "Plan and launch the Q3 marketing campaign."],
+    ["Customer Portal", "Self-service portal for account management."]
+  ];
+  return teams.map((team, i) => {
+    const [name, desc] = samples[i];
+    return {
+      id: "proj-" + (i + 1),
+      name,
+      description: desc,
+      teamId: team.id,
+      owner: team.members[0],
+      status: statuses[i % statuses.length],
+      progress: [20, 60, 10, 100, 45, 80][i],
+      due: ""
+    };
+  });
+}
+
+function loadData() {
+  const raw = localStorage.getItem(STORAGE_KEY);
+  if (raw) {
+    try { return JSON.parse(raw); } catch (e) { /* fall through to seed */ }
+  }
+  const teams = seedTeams();
+  const data = { teams, projects: seedProjects(teams) };
+  saveData(data);
+  return data;
+}
+
+function saveData(data) {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+}
+
+let data = loadData();
+
+const teamById = (id) => data.teams.find(t => t.id === id);
+
+const statusLabels = { todo: "To Do", progress: "In Progress", blocked: "Blocked", done: "Done" };
+
+function initials(name) {
+  return name.split(" ").map(p => p[0]).join("").slice(0, 2).toUpperCase();
+}
+
+function populateTeamSelects() {
+  const filterTeam = document.getElementById("filterTeam");
+  const fTeam = document.getElementById("fTeam");
+  filterTeam.innerHTML = '<option value="all">All teams</option>' +
+    data.teams.map(t => `<option value="${t.id}">${t.name}</option>`).join("");
+  fTeam.innerHTML = data.teams.map(t => `<option value="${t.id}">${t.name}</option>`).join("");
+  updateOwnerOptions();
+}
+
+function updateOwnerOptions() {
+  const fTeam = document.getElementById("fTeam");
+  const fOwner = document.getElementById("fOwner");
+  const team = teamById(fTeam.value) || data.teams[0];
+  fOwner.innerHTML = team.members.map(m => `<option value="${m}">${m}</option>`).join("");
+}
+
+function renderStats() {
+  const total = data.projects.length;
+  const done = data.projects.filter(p => p.status === "done").length;
+  const inProgress = data.projects.filter(p => p.status === "progress").length;
+  const blocked = data.projects.filter(p => p.status === "blocked").length;
+  const avgProgress = total ? Math.round(data.projects.reduce((s, p) => s + Number(p.progress), 0) / total) : 0;
+
+  const statsEl = document.getElementById("stats");
+  statsEl.innerHTML = `
+    <div class="stat-card"><div class="num">${data.teams.length}</div><div class="label">Teams</div></div>
+    <div class="stat-card"><div class="num">${data.teams.length * 5}</div><div class="label">Members</div></div>
+    <div class="stat-card"><div class="num">${total}</div><div class="label">Projects</div></div>
+    <div class="stat-card"><div class="num">${inProgress}</div><div class="label">In Progress</div></div>
+    <div class="stat-card"><div class="num">${blocked}</div><div class="label">Blocked</div></div>
+    <div class="stat-card"><div class="num">${done}</div><div class="label">Completed</div></div>
+    <div class="stat-card"><div class="num">${avgProgress}%</div><div class="label">Avg. Progress</div></div>
+  `;
+}
+
+function renderBoard() {
+  const teamFilter = document.getElementById("filterTeam").value;
+  const statusFilter = document.getElementById("filterStatus").value;
+  const search = document.getElementById("searchInput").value.trim().toLowerCase();
+
+  let projects = data.projects.filter(p => {
+    if (teamFilter !== "all" && p.teamId !== teamFilter) return false;
+    if (statusFilter !== "all" && p.status !== statusFilter) return false;
+    if (search && !p.name.toLowerCase().includes(search) && !p.description.toLowerCase().includes(search)) return false;
+    return true;
+  });
+
+  const board = document.getElementById("board");
+  if (!projects.length) {
+    board.innerHTML = `<div class="empty">No projects match your filters.</div>`;
+    return;
+  }
+
+  board.innerHTML = projects.map(p => {
+    const team = teamById(p.teamId);
+    const dueText = p.due ? new Date(p.due + "T00:00:00").toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" }) : "No due date";
+    return `
+    <div class="card" data-id="${p.id}">
+      <div class="card-top">
+        <div class="card-title">${escapeHtml(p.name)}</div>
+        <span class="team-tag">${team ? team.name : "Unassigned"}</span>
+      </div>
+      ${p.description ? `<div class="card-desc">${escapeHtml(p.description)}</div>` : ""}
+      <span class="badge ${p.status}">${statusLabels[p.status]}</span>
+      <div class="progress-row">
+        <div class="progress-bar"><div class="progress-fill" style="width:${p.progress}%"></div></div>
+        <div class="progress-pct">${p.progress}%</div>
+      </div>
+      <div class="meta-row">
+        <div class="owner">
+          <div class="avatar">${initials(p.owner || "?")}</div>
+          <span>${escapeHtml(p.owner || "Unassigned")}</span>
+        </div>
+        <span>${dueText}</span>
+      </div>
+      <div class="card-actions">
+        <button class="secondary edit-btn" style="flex:1">Edit</button>
+        <button class="danger delete-btn">Delete</button>
+      </div>
+    </div>`;
+  }).join("");
+
+  board.querySelectorAll(".card").forEach(cardEl => {
+    const id = cardEl.dataset.id;
+    cardEl.querySelector(".edit-btn").addEventListener("click", () => openModal(id));
+    cardEl.querySelector(".delete-btn").addEventListener("click", () => deleteProject(id));
+  });
+}
+
+function escapeHtml(str) {
+  const div = document.createElement("div");
+  div.textContent = str;
+  return div.innerHTML;
+}
+
+function renderAll() {
+  renderStats();
+  renderBoard();
+}
+
+function openModal(id) {
+  const overlay = document.getElementById("overlay");
+  const form = document.getElementById("projectForm");
+  form.reset();
+  populateTeamSelects();
+
+  if (id) {
+    const p = data.projects.find(pr => pr.id === id);
+    document.getElementById("modalTitle").textContent = "Edit Project";
+    document.getElementById("projectId").value = p.id;
+    document.getElementById("fName").value = p.name;
+    document.getElementById("fDesc").value = p.description || "";
+    document.getElementById("fTeam").value = p.teamId;
+    updateOwnerOptions();
+    document.getElementById("fOwner").value = p.owner;
+    document.getElementById("fStatus").value = p.status;
+    document.getElementById("fProgress").value = p.progress;
+    document.getElementById("fDue").value = p.due || "";
+  } else {
+    document.getElementById("modalTitle").textContent = "New Project";
+    document.getElementById("projectId").value = "";
+    document.getElementById("fTeam").value = data.teams[0].id;
+    updateOwnerOptions();
+  }
+  overlay.classList.add("open");
+}
+
+function closeModal() {
+  document.getElementById("overlay").classList.remove("open");
+}
+
+function deleteProject(id) {
+  if (!confirm("Delete this project?")) return;
+  data.projects = data.projects.filter(p => p.id !== id);
+  saveData(data);
+  renderAll();
+}
+
+document.getElementById("newProjectBtn").addEventListener("click", () => openModal(null));
+document.getElementById("cancelBtn").addEventListener("click", closeModal);
+document.getElementById("overlay").addEventListener("click", (e) => {
+  if (e.target.id === "overlay") closeModal();
+});
+document.getElementById("fTeam").addEventListener("change", updateOwnerOptions);
+
+document.getElementById("projectForm").addEventListener("submit", (e) => {
+  e.preventDefault();
+  const id = document.getElementById("projectId").value;
+  const proj = {
+    id: id || "proj-" + Date.now(),
+    name: document.getElementById("fName").value.trim(),
+    description: document.getElementById("fDesc").value.trim(),
+    teamId: document.getElementById("fTeam").value,
+    owner: document.getElementById("fOwner").value,
+    status: document.getElementById("fStatus").value,
+    progress: Math.max(0, Math.min(100, Number(document.getElementById("fProgress").value) || 0)),
+    due: document.getElementById("fDue").value
+  };
+  if (proj.status === "done") proj.progress = 100;
+
+  if (id) {
+    const idx = data.projects.findIndex(p => p.id === id);
+    data.projects[idx] = proj;
+  } else {
+    data.projects.push(proj);
+  }
+  saveData(data);
+  closeModal();
+  renderAll();
+});
+
+["filterTeam", "filterStatus", "searchInput"].forEach(id => {
+  document.getElementById(id).addEventListener("input", renderBoard);
+});
+
+populateTeamSelects();
+renderAll();
+</script>
+
+</body>
+</html>
